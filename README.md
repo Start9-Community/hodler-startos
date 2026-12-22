@@ -65,7 +65,7 @@ The package keeps one file, `store.json` on the `startos` volume, and passes its
 
 A hand edit survives, and changing any key restarts the containers that use it.
 
-Three more variables are fixed by the package. `REGISTRATION_MODE` closes sign-up after the first account. `ForwardedHeaders__KnownProxies__0` limits `X-Forwarded-For` to the StartOS proxy, which keeps another service from evading Hodler's per-address rate limits. The `Logging__LogLevel__*` pair keeps HTTP and SQL request logging out of the service log, because Hodler otherwise logs every wallet address it looks up.
+`REGISTRATION_MODE` closes sign-up after the first account. `ForwardedHeaders__KnownProxies__0` limits `X-Forwarded-For` to the StartOS proxy. The `Logging__LogLevel__*` settings filter HTTP and SQL traces and the wallet import messages that contain addresses or descriptors.
 
 The news and fear-and-greed switch is Hodler's own setting, stored in the database.
 
@@ -166,6 +166,7 @@ startos_managed_env_vars:
   - ForwardedHeaders__KnownProxies__0
   - Logging__LogLevel__System.Net.Http.HttpClient
   - Logging__LogLevel__Npgsql
+  - Logging__LogLevel__Hodler.Application.Portfolios.Services.BitcoinBlockchain.BitcoinBlockchainService
 dependencies: none
 interfaces:
   ui: { type: ui, port: 8080 }

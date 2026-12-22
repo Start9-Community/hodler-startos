@@ -89,14 +89,21 @@ export const main = sdk.setupMain(async ({ effects }) => {
           ASPNETCORE_HTTP_PORTS: String(uiPort),
           // Unset, Hodler believes X-Forwarded-For from any service on the server.
           ForwardedHeaders__KnownProxies__0: await sdk.getOsIp(effects),
-          // At its default level this logs every wallet address Hodler looks up.
+          // Wallet addresses and descriptors must stay out of service logs.
           'Logging__LogLevel__System.Net.Http.HttpClient': 'Warning',
           Logging__LogLevel__Npgsql: 'Warning',
+          'Logging__LogLevel__Hodler.Application.Portfolios.Services.BitcoinBlockchain.BitcoinBlockchainService':
+            'Error',
         },
       },
       ready: {
         display: i18n('Web Interface'),
         gracePeriod: 120_000,
+        // Registration status allows 30 requests per minute per address.
+        trigger: sdk.trigger.statusTrigger(30_000, {
+          starting: 5_000,
+          failure: 5_000,
+        }),
         // /health answers without the database; this endpoint queries it.
         fn: (signal) =>
           sdk.healthCheck.checkWebUrl(

@@ -26,7 +26,7 @@ const dict = {
   'Give an administrator a new random password, for when it is forgotten': 15,
   'Replaces the current password and signs the account out within 15 minutes. Two-factor authentication stays on.': 16,
   Account: 17,
-  'That account no longer exists': 18,
+  'That account is not an administrator': 18,
   'Password Reset': 19,
   'Sign in with this password, then choose your own in Hodler. If Hodler rejects it after several failed attempts, restart the service or wait 15 minutes.': 20,
   Email: 21,

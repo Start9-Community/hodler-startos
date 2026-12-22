@@ -42,4 +42,4 @@ Five wrong passwords in a row lock an account for 15 minutes, and Hodler then re
 
 ### Android app
 
-Install the app from [Hodler's GitHub releases](https://github.com/upliftedrockband/Hodler/releases) and enter the address of the **Web UI**. The app only accepts HTTPS addresses with a publicly trusted certificate, so it can't use your server's `.local` or IP addresses over HTTPS. Use a domain with a Let's Encrypt certificate.
+Install the app from [Hodler's GitHub releases](https://github.com/upliftedrockband/Hodler/releases) and enter the address of the **Web UI**. Use HTTPS with a publicly trusted certificate for remote access. On a trusted local network, you can also use the HTTP address if it is enabled.

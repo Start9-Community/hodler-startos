@@ -42,15 +42,21 @@ const runSql = async (
   )
 }
 
+const adminAccounts = `WITH admins AS (
+  SELECT u."Id", u."Email", u."CreatedAt"
+  FROM "AspNetUsers" u
+  JOIN "AspNetUserRoles" ur ON ur."UserId" = u."Id"
+  JOIN "AspNetRoles" r ON r."Id" = ur."RoleId"
+  WHERE r."NormalizedName" = 'ADMIN'
+)`
+
 const getAdmins = async (effects: T.Effects): Promise<Record<string, string>> =>
   JSON.parse(
     await runSql(
       effects,
-      `SELECT coalesce(json_object_agg(u."Id", u."Email" ORDER BY u."CreatedAt"), '{}')
-       FROM "AspNetUsers" u
-       JOIN "AspNetUserRoles" ur ON ur."UserId" = u."Id"
-       JOIN "AspNetRoles" r ON r."Id" = ur."RoleId"
-       WHERE r."NormalizedName" = 'ADMIN';`,
+      `${adminAccounts}
+       SELECT coalesce(json_object_agg("Id", "Email" ORDER BY "CreatedAt"), '{}')
+       FROM admins;`,
     ),
   )
 
@@ -101,19 +107,21 @@ export const resetPassword = sdk.Action.withInput(
       len: 24,
     })
 
+    // An open action form may outlive an account's administrator role.
     const email = await runSql(
       effects,
-      `UPDATE "AspNetUsers"
+      `${adminAccounts}
+       UPDATE "AspNetUsers"
        SET "PasswordHash" = :'hash',
            "SecurityStamp" = :'stamp',
            "ConcurrencyStamp" = :'stamp',
            "RefreshTokenHash" = NULL,
            "RefreshTokenExpiry" = NULL
-       WHERE "Id" = :'id'
+       WHERE "Id" = :'id' AND "Id" IN (SELECT "Id" FROM admins)
        RETURNING "Email";`,
       { hash: hashPassword(password), stamp: randomUUID(), id: input.account },
     )
-    if (!email) throw new Error(i18n('That account no longer exists'))
+    if (!email) throw new Error(i18n('That account is not an administrator'))
 
     return {
       version: '1',
