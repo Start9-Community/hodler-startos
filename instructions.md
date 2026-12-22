@@ -22,9 +22,9 @@ Hodler never needs a seed phrase or a private key. Don't paste one anywhere in i
 
 ### Wallet lookups and privacy
 
-To read a wallet's history, Hodler sends its addresses to an Esplora server. The default is `https://blockstream.info/api`, run by Blockstream, which can then see that one server is asking about all of those addresses together.
+To read a wallet's history, Hodler sends its addresses to an Esplora server. The public default is `https://mempool.space/api`, run by mempool.space, which can then see that one server is asking about all of those addresses together.
 
-To avoid that, run the **Configure** action and enter the address of an Esplora server you trust, before you add a wallet. The **Mempool** service does not work here: wallets you add would stay at zero.
+To avoid that, run the **Configure** action and enter the API URL of your own mempool or Esplora server before you add a wallet. Hodler also probes common local mempool/Esplora endpoints at startup and prefers one when it answers; a custom URL wins.
 
 Hodler also contacts CoinGecko, Bitpanda and blockchain.info for prices, any exchange you connect, and two news sites and alternative.me for headlines and the fear and greed index. None of the price and news requests include your addresses. An administrator can turn the news and the index off in Hodler under **Settings → Administration**.
 

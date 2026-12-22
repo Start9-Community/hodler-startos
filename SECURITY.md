@@ -9,6 +9,7 @@ develops Hodler itself, so a vulnerability in either goes to the same place.
 Report privately through GitHub, never in a public issue, pull request or discussion:
 
 - [Open a private security advisory](https://github.com/upliftedrockband/Hodler/security/advisories/new)
+- Email [uplifted-rockband@proton.me](mailto:uplifted-rockband@proton.me)
 
 Include:
 
