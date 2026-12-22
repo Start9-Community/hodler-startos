@@ -85,15 +85,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
           API_KEY_ENCRYPTION_KEY: store.apiKeyEncryptionKey,
           // The first account becomes the owner; sign-up closes afterwards.
           REGISTRATION_MODE: 'FirstUserOnly',
-          BITCOIN_BLOCKSTREAM_URL: store.esploraUrl,
+          BITCOIN_ESPLORA_URL: store.esploraUrl,
+          Bitcoin__AutoDetectLocalEsplora: 'false',
           ASPNETCORE_HTTP_PORTS: String(uiPort),
           // Unset, Hodler believes X-Forwarded-For from any service on the server.
           ForwardedHeaders__KnownProxies__0: await sdk.getOsIp(effects),
-          // Wallet addresses and descriptors must stay out of service logs.
-          'Logging__LogLevel__System.Net.Http.HttpClient': 'Warning',
-          Logging__LogLevel__Npgsql: 'Warning',
-          'Logging__LogLevel__Hodler.Application.Portfolios.Services.BitcoinBlockchain.BitcoinBlockchainService':
-            'Error',
         },
       },
       ready: {
@@ -104,7 +100,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           starting: 5_000,
           failure: 5_000,
         }),
-        // /health answers without the database; this endpoint queries it.
+        // FirstUserOnly makes this probe require a readable accounts table.
         fn: (signal) =>
           sdk.healthCheck.checkWebUrl(
             effects,

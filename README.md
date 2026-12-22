@@ -36,10 +36,10 @@ The service runs two containers: Hodler, which serves the API and the web client
 
 | Subcontainer   | Image                                                            | Purpose                       |
 | -------------- | ---------------------------------------------------------------- | ----------------------------- |
-| `hodler-sub`   | Upstream's image with one file patched by this repo's Dockerfile | API and web client            |
+| `hodler-sub`   | Official `ghcr.io/upliftedrockband/hodler` image                 | API and web client            |
 | `postgres-sub` | Official PostgreSQL (Alpine), unmodified                         | Database, on `127.0.0.1` only |
 
-Both use their image's entrypoint and run on x86_64 and aarch64. The patch makes the web client load its CanvasKit renderer from the server; upstream's build loads it from `www.gstatic.com` in the user's browser. Redis, optional upstream, is not included, so Hodler caches in memory.
+Both use their image's entrypoint and run on x86_64 and aarch64. The web client bundles its own renderer and loads no third-party CDN. Redis, optional upstream, is not included, so Hodler caches in memory.
 
 ## Volume and Data Layout
 
@@ -61,17 +61,17 @@ The package keeps one file, `store.json` on the `startos` volume, and passes its
 | `postgresPassword`    | Generated when missing                                  | Database password. PostgreSQL adopts it only when it creates the database, so don't edit it |
 | `jwtSecretKey`        | Generated when missing                                  | Signs sessions. Changing it signs everyone out                                              |
 | `apiKeyEncryptionKey` | Generated when missing                                  | Encrypts exchange credentials. Losing it makes stored ones unreadable                       |
-| `esploraUrl`          | Blockstream's public API, then the **Configure** action | Where wallet history is read                                                                |
+| `esploraUrl`          | mempool.space's public API, then the **Configure** action | Where wallet history is read                                                             |
 
 A hand edit survives, and changing any key restarts the containers that use it.
 
-`REGISTRATION_MODE` closes sign-up after the first account. `ForwardedHeaders__KnownProxies__0` limits `X-Forwarded-For` to the StartOS proxy. The `Logging__LogLevel__*` settings filter HTTP and SQL traces and the wallet import messages that contain addresses or descriptors.
+`REGISTRATION_MODE` closes sign-up after the first account. `ForwardedHeaders__KnownProxies__0` limits `X-Forwarded-For` to the StartOS proxy. `Bitcoin__AutoDetectLocalEsplora=false` disables probing local hostnames at startup so only the configured `esploraUrl` is used.
 
 The news and fear-and-greed switch is Hodler's own setting, stored in the database.
 
 ## Dependencies
 
-None. An Esplora server is needed for wallet history, and it can be any URL the server can reach.
+None. An Esplora server is needed for wallet history, and it can be any URL the server can reach. The StartOS **Mempool** service is not compatible (it lacks the paged address-history endpoints Hodler uses).
 
 ## Network Access and Interfaces
 
@@ -97,10 +97,10 @@ Two user-facing actions: one setting and one recovery tool.
 
 ### Configure (`configure`)
 
-- **When to run it:** before adding wallets, to keep their addresses away from Blockstream; or to change Esplora server.
+- **When to run it:** before adding wallets, to keep their addresses away from public providers; or to change the Esplora server.
 - **What it changes:** `esploraUrl` in `store.json`. Wallets already added keep their imported history.
 - **Cost:** both containers restart, a few seconds of downtime.
-- **Repeat safety:** idempotent. The URL is not tested; a wrong one shows up as new wallets that stay at zero with no transactions.
+- **Repeat safety:** idempotent. The URL is not tested; a wrong one shows up as wallets whose sync fails.
 
 ### Reset Administrator Password (`reset-password`)
 
@@ -121,7 +121,7 @@ None. The service never waits on a prompt.
 Two checks, one per container.
 
 - **Database:** runs `pg_isready`. A failure means PostgreSQL is not accepting connections; read the log for the reason.
-- **Web Interface:** requests an endpoint that queries the accounts table, with a two-minute grace period. Success means Hodler is serving and its database is migrated and reachable. It says nothing about Esplora, the price sources or an exchange: look in the log when wallets or prices don't update. A failure while **Database** is healthy points to a migration or startup error in the log.
+- **Web Interface:** requests `/api/auth/registration` with a two-minute grace period. Success means Hodler can read its accounts; it does not check that other database migrations have finished or that Esplora, price sources or exchanges are reachable. If this fails while **Database** is healthy, check the Hodler log for a migration or startup error.
 
 ## Backups and Restore
 
@@ -131,11 +131,10 @@ Restoring brings back accounts, portfolios, wallets, exchange connections and th
 
 ## Limitations and Differences
 
-1. The **Mempool** service cannot replace Esplora. It answers Hodler's balance request but not its transaction requests, so the import is rejected: the wallet stays at zero and the log shows `BitcoinWalletHistoryMismatchFailure`.
-2. Sign-up cannot be opened to the public.
-3. A wallet added while another is still importing can disappear without an error; the log shows `BitcoinWalletIsNotConnectedFailure`. Adding it again after the first import finishes works.
-4. Hodler sends a one-year HSTS header with `includeSubDomains`, and the package cannot turn it off. A browser that trusts the server's certificate will then refuse plain-HTTP addresses of other services at the same hostname.
-5. The Android app does not trust a user-installed root CA, so it cannot use the server's own HTTPS certificate.
+1. Sign-up cannot be opened to the public.
+2. The StartOS **Mempool** service cannot replace Esplora: it lacks the paged address-history endpoints Hodler uses, so wallets with history fail to sync.
+3. Hodler sends a one-year HSTS header for its hostname, and the package cannot turn it off. A browser that trusts the server's certificate will then refuse plain-HTTP access to other services on the same hostname, even on other ports.
+4. The Android app does not trust a user-installed root CA, so it cannot use the server's own HTTPS certificate.
 
 ---
 
@@ -161,12 +160,10 @@ startos_managed_env_vars:
   - JWT_SECRET_KEY
   - API_KEY_ENCRYPTION_KEY
   - REGISTRATION_MODE
-  - BITCOIN_BLOCKSTREAM_URL
+  - BITCOIN_ESPLORA_URL
+  - Bitcoin__AutoDetectLocalEsplora
   - ASPNETCORE_HTTP_PORTS
   - ForwardedHeaders__KnownProxies__0
-  - Logging__LogLevel__System.Net.Http.HttpClient
-  - Logging__LogLevel__Npgsql
-  - Logging__LogLevel__Hodler.Application.Portfolios.Services.BitcoinBlockchain.BitcoinBlockchainService
 dependencies: none
 interfaces:
   ui: { type: ui, port: 8080 }

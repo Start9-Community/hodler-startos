@@ -1,12 +1,12 @@
 # Updating the upstream version
 
-The package pins two images: Hodler's own, which its `Dockerfile` patches, and PostgreSQL.
+The package pins two images: Hodler's official multi-arch image and PostgreSQL.
 
 ## Determining the upstream version
 
 ### Hodler
 
-The pin is `HODLER_IMAGE` in `Dockerfile`.
+The pin is `images.main.source.dockerTag` in `startos/manifest/index.ts`.
 
 ```bash
 gh release view -R upliftedrockband/Hodler --json tagName -q .tagName
@@ -29,9 +29,7 @@ Both pins are `<image>:<version>@sha256:<digest>`, and the digest is the multi-a
 docker buildx imagetools inspect <image>:<version> --format '{{.Manifest.Digest}}'
 ```
 
-- **Hodler:** drop the leading `v` from the release tag. The `Dockerfile` makes the web client load
-  its renderer from the image instead of `www.gstatic.com`, and the build fails if upstream's
-  `flutter_bootstrap.js` no longer matches. Once upstream builds the client with
-  `--no-web-resources-cdn`, delete the `Dockerfile` and pin the image at
-  `images.main.source.dockerTag`.
+- **Hodler:** drop the leading `v` from the release tag and pin the multi-arch digest at
+  `images.main.source.dockerTag`. The upstream image builds the web client with
+  `--no-web-resources-cdn`, so the package pins it directly without a wrapper Dockerfile.
 - **PostgreSQL:** use the exact `16.x-alpine` tag.
