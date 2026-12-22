@@ -7,7 +7,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
   console.info(i18n('Starting Hodler!'))
 
   const store = await storeJson.read().const(effects)
-  if (!store?.postgresPassword || !store.jwtSecretKey || !store.apiKeyEncryptionKey) {
+  if (
+    !store?.postgresPassword ||
+    !store.jwtSecretKey ||
+    !store.apiKeyEncryptionKey
+  ) {
     throw new Error('Hodler secrets are missing from store.json')
   }
 
@@ -46,12 +50,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
         display: i18n('Database'),
         fn: async (signal) => {
           const { exitCode } = await postgresSub.exec(
-            ['pg_isready', '-U', postgresUser, '-d', postgresDb, '-h', '127.0.0.1'],
+            [
+              'pg_isready',
+              '-U',
+              postgresUser,
+              '-d',
+              postgresDb,
+              '-h',
+              '127.0.0.1',
+            ],
             { abort: signal },
           )
           return exitCode === 0
             ? { result: 'success', message: i18n('PostgreSQL is ready') }
-            : { result: 'starting', message: i18n('Waiting for PostgreSQL to be ready') }
+            : {
+                result: 'starting',
+                message: i18n('Waiting for PostgreSQL to be ready'),
+              }
         },
       },
       requires: [],
@@ -71,18 +86,29 @@ export const main = sdk.setupMain(async ({ effects }) => {
           // The first account becomes the owner; sign-up closes afterwards.
           REGISTRATION_MODE: 'FirstUserOnly',
           BITCOIN_BLOCKSTREAM_URL: store.esploraUrl,
-          MARKET_FEEDS_ENABLED: String(store.marketFeedsEnabled),
           ASPNETCORE_HTTP_PORTS: String(uiPort),
+          // Unset, Hodler believes X-Forwarded-For from any service on the server.
+          ForwardedHeaders__KnownProxies__0: await sdk.getOsIp(effects),
+          // At its default level this logs every wallet address Hodler looks up.
+          'Logging__LogLevel__System.Net.Http.HttpClient': 'Warning',
+          Logging__LogLevel__Npgsql: 'Warning',
         },
       },
       ready: {
         display: i18n('Web Interface'),
         gracePeriod: 120_000,
-        fn: () =>
-          sdk.healthCheck.checkPortListening(effects, uiPort, {
-            successMessage: i18n('Hodler is ready'),
-            errorMessage: i18n('Hodler is not ready'),
-          }),
+        // /health answers without the database; this endpoint queries it.
+        fn: (signal) =>
+          sdk.healthCheck.checkWebUrl(
+            effects,
+            `http://127.0.0.1:${uiPort}/api/auth/registration`,
+            {
+              accept: (r) => r.ok,
+              signal,
+              successMessage: i18n('Hodler is ready'),
+              errorMessage: i18n('Hodler is not ready'),
+            },
+          ),
       },
       requires: ['postgres'],
     })
